@@ -79,17 +79,20 @@ async function api(method, path, body, attempt = 1) {
 }
 
 // A build that just read VALID can still answer 404 "no resource of type 'builds'" on the calls
-// that take its id, while App Store Connect catches up. Retries only that 404, 20 times 15 s
-// apart (5 minutes), then fails as before. Every other error fails at once.
+// that take its id, while App Store Connect catches up. Retries only that 404, 80 times 15 s
+// apart (20 minutes), then fails as before. Every other error fails at once. The window is 20
+// minutes because the first build of a new marketing version (build 14 of 2.0.5, build 20 of
+// 2.0.6) got the 404 for more than 5 minutes after VALID, and later builds got it 0 times.
+const KNOWN_BUILD_RETRIES = 80;
 async function whenBuildKnown(what, call) {
   for (let retry = 1; ; retry++) {
     try {
       return await call();
     } catch (error) {
-      if (error.status !== 404 || !/no resource of type 'builds'/.test(error.message) || retry > 20) {
+      if (error.status !== 404 || !/no resource of type 'builds'/.test(error.message) || retry > KNOWN_BUILD_RETRIES) {
         throw error;
       }
-      log(`${what}: 404, App Store Connect does not know the build yet. Retry ${retry} of 20 in 15 s.`);
+      log(`${what}: 404, App Store Connect does not know the build yet. Retry ${retry} of ${KNOWN_BUILD_RETRIES} in 15 s.`);
       await sleep(15_000);
     }
   }
