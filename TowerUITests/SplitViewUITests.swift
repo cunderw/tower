@@ -26,6 +26,7 @@ final class SplitViewUITests: XCTestCase {
     let app = XCUIApplication()
     app.launchArguments = ["--uitest-seed-dashboard"]
     app.launch()
+    useTabBarLayout(in: app)
     app.buttons["Docker"].firstMatch.tap()
     return app
   }
@@ -76,6 +77,45 @@ final class SplitViewUITests: XCTestCase {
       app.descendants(matching: .any).matching(identifier: "docker.noSelection").firstMatch.exists,
       "an unselected detail column showed no placeholder"
     )
+  }
+
+  /// The placeholder's bar is as tall as a detail's large-title bar, and it
+  /// holds no text (issue #50). An empty navigation title gave the right
+  /// height, but it also put an empty heading in the accessibility tree, which
+  /// VoiceOver can land on.
+  ///
+  /// The detail bar is the one without the list's Settings button. Both bars'
+  /// frames start at x = 0, so a frame cannot tell them apart.
+  func testIPadPlaceholderBarHasNoTextAndTheDetailsHeight() throws {
+    try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "regular width class only")
+    let app = launchOnDocker()
+    let firstContainer = row("uitest-container-1", in: app)
+    XCTAssertTrue(firstContainer.waitForExistence(timeout: 10), "the list never loaded")
+    XCTAssertTrue(
+      app.descendants(matching: .any).matching(identifier: "docker.noSelection").firstMatch.exists,
+      "an unselected detail column showed no placeholder"
+    )
+
+    let placeholderBar = try detailBar(in: app)
+    XCTAssertEqual(
+      placeholderBar.descendants(matching: .staticText).count, 0,
+      "the placeholder's bar holds text, so VoiceOver can land on an empty title")
+    let placeholderHeight = placeholderBar.frame.height
+
+    firstContainer.tap()
+    XCTAssertTrue(
+      viewLogs(in: app).waitForExistence(timeout: 10),
+      "selecting a container never filled the detail column")
+    XCTAssertEqual(
+      try detailBar(in: app).frame.height, placeholderHeight, accuracy: 0.5,
+      "the first selection changed the detail bar's height")
+  }
+
+  private func detailBar(in app: XCUIApplication) throws -> XCUIElement {
+    let bars = app.navigationBars.allElementsBoundByIndex
+      .filter { !$0.buttons["toolbar.settings"].exists }
+    XCTAssertEqual(bars.count, 1, "expected one navigation bar without the list's Settings button")
+    return try XCTUnwrap(bars.first)
   }
 
   /// Selection survives a rebuild. Selection lives in `DockerListView`'s

@@ -100,6 +100,42 @@ struct ListDetailScaffold<SelectionID: Hashable, Sidebar: View, Detail: View>: V
               description: Text(placeholder.description)
             )
             .accessibilityIdentifier(placeholder.identifier)
+            // A hidden large-title spacer gives this bar the detail's 106 pt
+            // height, so the first selection does not change the bar's
+            // height. Without it the bar is 54 pt.
+            //
+            // **The cause this targets is an unproven hypothesis (issue
+            // #50).** Under host load, the first selection on a tab
+            // sometimes showed the detail's List scrolled 52 pt, with its
+            // title collapsed. The theory is that the List takes its first
+            // offset against the 54 pt bar. The symptom did not reproduce at
+            // low load, with or without this change, and no test reproduces
+            // it. The change merged on mechanism alone.
+            //
+            // **Why a spacer and not `.navigationTitle("")`.** An empty title
+            // gives the same height, but UIKit still adds its large-title
+            // label to the accessibility tree: an empty heading that
+            // VoiceOver can land on. A view in the `.largeTitle` slot
+            // replaces that label. The slot adds no padding of its own, so
+            // the spacer carries the system's: 3.5 pt above and 7.5 pt below
+            // a 41 pt large-title line, measured on the iPadOS 27.2
+            // simulator. The heights match exactly at the default text size.
+            // At AccessibilityL the system title grows more, and this bar is
+            // 5 pt shorter than the detail's.
+            //
+            // `SplitViewUITests.testIPadPlaceholderBarHasNoTextAndTheDetailsHeight`
+            // checks both the empty tree and the matching height.
+            .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+              ToolbarItem(placement: .largeTitle) {
+                Text(verbatim: " ")
+                  .font(.largeTitle.bold())
+                  .padding(.top, 3.5)
+                  .padding(.bottom, 7.5)
+                  .hidden()
+                  .accessibilityHidden(true)
+              }
+            }
           }
         }
         // Resets the detail column's stack when the selection changes:
