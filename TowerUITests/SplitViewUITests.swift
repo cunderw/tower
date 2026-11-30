@@ -26,6 +26,7 @@ final class SplitViewUITests: XCTestCase {
     let app = XCUIApplication()
     app.launchArguments = ["--uitest-seed-dashboard"]
     app.launch()
+    useTabBarLayout(in: app)
     app.buttons["Docker"].firstMatch.tap()
     return app
   }
