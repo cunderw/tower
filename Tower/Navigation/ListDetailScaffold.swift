@@ -102,10 +102,15 @@ struct ListDetailScaffold<SelectionID: Hashable, Sidebar: View, Detail: View>: V
             .accessibilityIdentifier(placeholder.identifier)
             // An empty large title gives this bar the detail's 106 pt
             // height, so the first selection does not change the bar's
-            // height. Without it the bar is 54 pt, and under load the
-            // detail's List sometimes takes its first offset against that
-            // bar: it starts scrolled 52 pt with the title collapsed
-            // (issue #50).
+            // height. Without it the bar is 54 pt.
+            //
+            // **The cause this targets is an unproven hypothesis (issue
+            // #50).** Under host load, the first selection on a tab
+            // sometimes showed the detail's List scrolled 52 pt, with its
+            // title collapsed. The theory is that the List takes its first
+            // offset against the 54 pt bar. The symptom did not reproduce at
+            // low load, with or without this change, and no test covers it.
+            // The change merged on mechanism alone.
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.large)
           }
